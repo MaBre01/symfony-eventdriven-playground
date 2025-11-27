@@ -1,0 +1,32 @@
+{
+    # Disable admin endpoint
+    admin off
+
+    # Use Caddy with Http because of Traefik reverse proxy
+    auto_https off
+
+    servers {
+        # Adding X-Forwarded-For header
+        trusted_proxies static private_ranges
+    }
+
+    # Disable persist configuration to file
+    persist_config off
+
+    # Using CGO (Go to C bindings) instead of PHP-FPM
+    frankenphp
+
+    # The logging configuration
+    log default {
+        output stdout
+        format json
+        level ERROR
+    }
+}
+
+:80 {
+    root * /var/www/html/public
+    encode zstd gzip
+
+    php_server
+}

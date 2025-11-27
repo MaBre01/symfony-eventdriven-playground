@@ -1,0 +1,57 @@
+networks:
+  default: {}
+  server_proxy: # Traefik network
+    external: true
+
+services:
+  symfony:
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /var/www/html
+    build:
+      context: .
+      args:
+        USER_GID: ${GID:-1000}
+        USER_UID: ${UID:-1000}
+    networks:
+      - default
+      - server_proxy
+    volumes:
+      - "~/.cache/composer:/.composer"
+      - .:/var/www/html
+    environment:
+      APP_ENV: ${APP_ENV}
+      APP_SECRET: ${APP_SECRET}
+      DATABASE_URL: ${DATABASE_URL}
+      DEFAULT_URI: https://${APP_DOMAIN} # Configure how to generate URLs in non-HTTP contexts, such as CLI commands.
+      MERCURE_URL: "http://mercure/.well-known/mercure"
+      MERCURE_PUBLIC_URL: "https://${APP_DOMAIN}/.well-known/mercure"
+      MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.symfony_datastar_secure.entrypoints=websecure
+      - traefik.http.routers.symfony_datastar_secure.rule=Host(`${APP_DOMAIN}`)
+      - traefik.http.routers.symfony_datastar_secure.tls=true
+      - traefik.http.routers.symfony_datastar_secure.service=symfony_datastar_service
+      - traefik.http.services.symfony_datastar_service.loadbalancer.server.port=80
+
+  mercure:
+    image: dunglas/mercure
+    networks:
+      - default
+      - server_proxy
+    environment:
+      SERVER_NAME: ':80'
+      MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET}
+      MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET}
+      GLOBAL_OPTIONS: "debug"
+      MERCURE_EXTRA_DIRECTIVES: |
+        debug
+        anonymous
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.mercure_datastar_secure.entrypoints=websecure
+      - traefik.http.routers.mercure_datastar_secure.rule=Host(`${APP_DOMAIN}`) && PathPrefix(`/.well-known/mercure`)
+      - traefik.http.routers.mercure_datastar_secure.tls=true
+      - traefik.http.routers.mercure_datastar_secure.service=mercure_datastar_service
+      - traefik.http.services.mercure_datastar_service.loadbalancer.server.port=80
+
